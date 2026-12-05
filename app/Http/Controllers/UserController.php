@@ -94,7 +94,7 @@ public function dashboard()
         'enrollments'      => $enrollments,
         'enrolledCourses'  => $enrollments->count(),
         'completedCourses' => $enrollments->where('progress', 100)->count(),
-        'certificates'     => 0,
+        'certificates'     => \App\Models\Certificate::where('student_id', $user->id)->count(),
     ]);
 }
 }

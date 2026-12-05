@@ -1,16 +1,28 @@
 <header id="header" class="header fixed-top d-flex align-items-center">
 
     <div class="d-flex align-items-center justify-content-between">
-        <a href="{{ route('dashboard') }}" class="logo d-flex align-items-center">
+        <a href="{{ Auth::check() ? route('dashboard') : route('courses.index') }}" class="logo d-flex align-items-center">
             <img src="{{ asset('assets/img/logo.png') }}" alt="">
             <span class="d-none d-lg-block">E-Learning</span>
         </a>
-        <i class="bi bi-list toggle-sidebar-btn"></i>
+        @auth
+            <i class="bi bi-list toggle-sidebar-btn"></i>
+        @endauth
     </div>
 
     <nav class="header-nav ms-auto">
         <ul class="d-flex align-items-center">
 
+            @guest
+                <li class="nav-item pe-3">
+                    <a class="nav-link" href="{{ route('login') }}">Login</a>
+                </li>
+                <li class="nav-item pe-3">
+                    <a class="nav-link" href="{{ route('register') }}">Register</a>
+                </li>
+            @endguest
+
+            @auth
             {{-- Profile --}}
             <li class="nav-item dropdown pe-3">
                 <a class="nav-link nav-profile d-flex align-items-center pe-0" href="#" data-bs-toggle="dropdown">
@@ -54,6 +66,7 @@
 
                 </ul>
             </li>
+            @endauth
 
         </ul>
     </nav>

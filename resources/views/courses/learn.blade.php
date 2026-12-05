@@ -116,6 +116,10 @@
                         <a href="{{ route('learn', [$course->id, $nextLesson->id]) }}" class="btn btn-outline-primary">
                             Next <i class="bi bi-arrow-right ms-1"></i>
                         </a>
+                    @elseif($quiz)
+                        <a href="{{ route('final-test.show', $course->id) }}" class="btn btn-success">
+                            <i class="bi bi-patch-question me-1"></i> الاختبار النهائي
+                        </a>
                     @endif
                 </div>
             </div>

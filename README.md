@@ -1,59 +1,91 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# E-Learning | منصة كورسات عربية
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+An Arabic-first e-learning platform: instructors build courses from sections and lessons, students enrol and learn at their own pace, take a timed final test, and download a verifiable PDF certificate when they pass.
 
-## About Laravel
+![Course catalog](docs/screenshots/catalog.png)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Demo accounts
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@elearning.test | password |
+| Instructor | ahmed@elearning.test | password |
+| Student | yasmin@elearning.test | password |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+The seed data is demo content (Arabic courses, lessons, quizzes, enrolments and one issued certificate) and can be re-created at any time with `php artisan migrate:fresh --seed`.
 
-## Learning Laravel
+## Tech stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- PHP 8.3+, **Laravel 13**
+- **MySQL** (SQLite supported for local work) with Eloquent ORM and migrations
+- **Blade** templates + Bootstrap 5 (NiceAdmin layout), vanilla JS for the quiz stepper and timer
+- **mPDF** for the bilingual (Arabic/English) certificate PDF
+- Role-based access control through a `role` middleware: admin, instructor, student
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Features
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- **Courses** - catalog with search, category and level filters, sorting and pagination; course detail page with curriculum, requirements and instructor card.
+- **Sections and lessons** - ordered sections, video/article/PDF lessons, free-preview flag, durations; instructors create, edit, reorder and delete their own content.
+- **Enrolment** - free enrolment, one enrolment per student per course, guarded against enrolling in your own course.
+- **Progress tracking** - per-lesson completion, percentage recalculated on every completion, "continue where you left off" from My Courses.
+- **Final test** - one question at a time with a question navigator, optional countdown timer with auto-submit, 70% pass mark, limited attempts, previous attempts table.
+- **Results** - score, pass/fail, time taken, attempts left, and a per-question answer review showing the correct answer.
+- **Certificates** - issued automatically on a pass with a unique reference (e.g. `ELN-DEBD-DGVU`), downloadable as a bilingual PDF, plus a public verification page at `/verify/{reference}` that needs no login.
+- **Roles** - admin manages users, courses, categories and enrolments; instructors manage only their own courses and students; students see the learning experience.
+- **Student dashboard** - enrolled courses, completed courses and certificates earned.
 
-## Agentic Development
+| Student dashboard | My courses (All / In progress / Completed) |
+|---|---|
+| ![](docs/screenshots/student-dashboard.png) | ![](docs/screenshots/my-courses.png) |
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+| Lesson player | Final test |
+|---|---|
+| ![](docs/screenshots/lesson.png) | ![](docs/screenshots/final-test.png) |
+
+| Test result with answer review | Certificates |
+|---|---|
+| ![](docs/screenshots/test-result.png) | ![](docs/screenshots/certificates.png) |
+
+## How to run locally
 
 ```bash
-composer require laravel/boost --dev
+composer install
+cp .env.example .env
+php artisan key:generate
 
-php artisan boost:install
+# SQLite for local work
+touch database/database.sqlite
+# in .env: DB_CONNECTION=sqlite and DB_DATABASE=/absolute/path/to/database/database.sqlite
+
+php artisan migrate --seed
+php artisan storage:link
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Open http://127.0.0.1:8000 and sign in with one of the demo accounts above.
 
-## Contributing
+For MySQL, set `DB_CONNECTION=mysql` with `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in `.env` before running the migrations.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Certificate flow
 
-## Code of Conduct
+1. Student completes every lesson in a course.
+2. The final test opens with the course quiz (pass mark and attempt limit come from the `quizzes` table).
+3. On a pass, a certificate row is created with a unique reference and the enrolment is marked completed.
+4. `GET /certificates/{id}/download` renders the PDF through mPDF; `GET /verify/{reference}` is the public check.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Project structure
 
-## Security Vulnerabilities
+```
+app/Http/Controllers   Course, section, lesson, enrolment, quiz and certificate controllers
+app/Models             Course, Section, Lesson, Quiz, Question, Answer, QuizAttempt, Certificate
+database/migrations    Schema, including quiz pass mark / attempts and certificate references
+database/seeders       DemoContentSeeder: Arabic demo courses, quizzes, progress and a certificate
+resources/views        Blade templates (courses, certificates, admin, instructor, student)
+routes/web.php         Web routes with role middleware
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Tests
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-# E-Learning
+```bash
+php artisan test
+```

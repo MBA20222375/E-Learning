@@ -18,14 +18,14 @@
         </li>
 
         <li class="nav-item">
-            <a class="nav-link collapsed" href="#">
+            <a class="nav-link {{ request()->is('my-courses') ? '' : 'collapsed' }}" href="{{ route('my-courses') }}">
                 <i class="bi bi-play-circle"></i>
                 <span>Continue Learning</span>
             </a>
         </li>
 
         <li class="nav-item">
-            <a class="nav-link collapsed" href="#">
+            <a class="nav-link {{ request()->is('my-certificates') ? '' : 'collapsed' }}" href="{{ route('certificates.index') }}">
                 <i class="bi bi-award"></i>
                 <span>Certificates</span>
             </a>

@@ -17,6 +17,10 @@
     <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
 
     @stack('styles')
+
+    <style>
+        .guest-main { margin-left: 0 !important; padding-top: 60px; }
+    </style>
 </head>
 
 <body>
@@ -25,16 +29,18 @@
     @include('partials.header')
 
     {{-- ✅ Sidebar حسب الـ Role --}}
-    @if(Auth::user()->role === 'admin')
-        @include('partials.sidebar-admin')
-    @elseif(Auth::user()->role === 'instructor')
-        @include('partials.sidebar-instructor')
-    @else
-        @include('partials.sidebar-student')
-    @endif
+    @auth
+        @if(Auth::user()->role === 'admin')
+            @include('partials.sidebar-admin')
+        @elseif(Auth::user()->role === 'instructor')
+            @include('partials.sidebar-instructor')
+        @else
+            @include('partials.sidebar-student')
+        @endif
+    @endauth
 
     {{-- ✅ Main Content --}}
-    <main id="main" class="main">
+    <main id="main" class="main {{ Auth::check() ? '' : 'guest-main' }}">
 
         {{-- Toast Notifications --}}
         <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 9999">

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\Enrollment;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -39,13 +41,32 @@ class EnrollmentController extends Controller
         return redirect()->route('courses.show', $course->id)
                          ->with('success', "Successfully enrolled in {$course->title}!");
     }
-    public function myCourses()
-{
-    $enrollments = Enrollment::with('course.instructor', 'course.sections.lessons')
-        ->where('student_id', Auth::id())
-        ->latest()
-        ->get();
 
-    return view('courses.my-courses', compact('enrollments'));
-}
+    public function myCourses(Request $request)
+    {
+        $userId = Auth::id();
+
+        $all = Enrollment::with(['course.instructor', 'course.sections.lessons'])
+            ->where('student_id', $userId)
+            ->latest()
+            ->get();
+
+        $counts = [
+            'all'       => $all->count(),
+            'progress'  => $all->filter(fn ($enrollment) => $enrollment->progress < 100)->count(),
+            'completed' => $all->filter(fn ($enrollment) => $enrollment->progress >= 100)->count(),
+        ];
+
+        $tab = $request->get('tab', 'all');
+
+        $enrollments = match ($tab) {
+            'progress'  => $all->filter(fn ($enrollment) => $enrollment->progress < 100)->values(),
+            'completed' => $all->filter(fn ($enrollment) => $enrollment->progress >= 100)->values(),
+            default     => $all,
+        };
+
+        $certificates = Certificate::where('student_id', $userId)->get()->keyBy('course_id');
+
+        return view('courses.my-courses', compact('enrollments', 'counts', 'certificates'));
+    }
 }

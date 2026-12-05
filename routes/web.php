@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CoursesController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\LessonUserController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SectionsController;
+use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +32,13 @@ Route::middleware(['auth', 'role:student'])->group(function () {
             Route::get('/my-courses', [EnrollmentController::class, 'myCourses'])->name('my-courses');
             Route::get('/courses/{course}/learn/{lesson}', [LessonUserController::class, 'learn'])->name('learn');
 Route::post('/lessons/{lesson}/complete', [LessonUserController::class, 'complete'])->name('lessons.complete');
+
+    // Final test and certificate
+    Route::get('/courses/{course}/final-test', [StudentQuizController::class, 'show'])->name('final-test.show');
+    Route::post('/courses/{course}/final-test', [StudentQuizController::class, 'submit'])->name('final-test.submit');
+    Route::get('/courses/{course}/final-test/result/{attempt}', [StudentQuizController::class, 'result'])
+        ->name('final-test.result');
+    Route::get('/my-certificates', [CertificateController::class, 'index'])->name('certificates.index');
 
 });
 
@@ -95,3 +104,12 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/courses/{course}', [CoursesController::class, 'show'])->name('courses.show');
+
+// Certificates: owner-only download, public verification by reference.
+Route::middleware('auth')->group(function () {
+    Route::get('/certificates/{certificate}/download', [CertificateController::class, 'download'])
+        ->name('certificates.download');
+});
+
+Route::get('/verify/{reference}', [CertificateController::class, 'verify'])
+    ->name('certificates.verify');

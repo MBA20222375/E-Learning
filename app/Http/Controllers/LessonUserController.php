@@ -6,7 +6,7 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\LessonUser;
-use Illuminate\Http\Request;
+use App\Models\Quiz;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,71 +14,96 @@ class LessonUserController extends Controller
 {
     public function learn(Course $course, Lesson $lesson)
     {
+        $userId = Auth::id();
+
         $enrollment = Enrollment::where('course_id', $course->id)
-            ->where('student_id', Auth::id())
+            ->where('student_id', $userId)
             ->firstOrFail();
 
-        $sections = $course->sections()->with('lessons')->orderBy('order')->get();
+        $course->load(['sections.lessons']);
+        $sections = $course->sections;
 
-        $completedLessons = LessonUser::where('user_id', Auth::id())
+        $allLessons = $sections->flatMap->lessons->values();
+
+        $completedLessons = LessonUser::where('user_id', $userId)
             ->where('is_completed', true)
             ->pluck('lesson_id')
             ->toArray();
 
         $isCompleted = in_array($lesson->id, $completedLessons);
 
+        $currentIndex = $allLessons->search(fn ($item) => $item->id === $lesson->id);
+        $prevLesson   = $currentIndex !== false && $currentIndex > 0
+            ? $allLessons[$currentIndex - 1]
+            : null;
+        $nextLesson   = $currentIndex !== false
+            ? ($allLessons[$currentIndex + 1] ?? null)
+            : null;
+
+        $isLastLesson = $nextLesson === null;
+
+        $quiz = Quiz::where('course_id', $course->id)->with('questions')->first();
+
         return view('courses.learn', compact(
             'course', 'lesson', 'sections',
             'completedLessons', 'prevLesson', 'nextLesson',
-            'enrollment', 'isCompleted'
+            'enrollment', 'isCompleted', 'isLastLesson', 'quiz'
         ));
     }
 
-public function complete(Lesson $lesson)
-{
-    $userId = Auth::id();
+    public function complete(Lesson $lesson)
+    {
+        $userId = Auth::id();
 
-    LessonUser::updateOrCreate(
-        ['user_id' => $userId, 'lesson_id' => $lesson->id],
-        ['is_completed' => true]
-    );
+        LessonUser::updateOrCreate(
+            ['user_id' => $userId, 'lesson_id' => $lesson->id],
+            ['is_completed' => true]
+        );
 
-    $section = $lesson->section;
-    $course = $section->course;
+        $section = $lesson->section;
+        $course  = $section->course;
 
-    // تحميل كل الـ sections والـ lessons
-    $course->load('sections.lessons');
+        $course->load('sections.lessons');
 
-    $allLessons = $course->sections->flatMap->lessons;
-    $totalLessons = $allLessons->count();
+        $allLessons    = $course->sections->flatMap->lessons->values();
+        $totalLessons  = $allLessons->count();
 
-    $completedCount = LessonUser::where('user_id', $userId)
-        ->whereIn('lesson_id', $allLessons->pluck('id'))
-        ->where('is_completed', true)
-        ->count();
+        $completedCount = LessonUser::where('user_id', $userId)
+            ->whereIn('lesson_id', $allLessons->pluck('id'))
+            ->where('is_completed', true)
+            ->count();
 
-    $progress = $totalLessons > 0 ? round(($completedCount / $totalLessons) * 100) : 0;
+        $progress = $totalLessons > 0 ? round(($completedCount / $totalLessons) * 100) : 0;
 
-    $enrollment = Enrollment::where('course_id', $course->id)
-        ->where('student_id', $userId)
-        ->first();
+        $enrollment = Enrollment::where('course_id', $course->id)
+            ->where('student_id', $userId)
+            ->first();
 
-    $enrollment->update([
-        'progress'        => $progress,
-        'status'          => $progress >= 100 ? 'completed' : 'active',
-        'completion_date' => $progress >= 100 ? now() : null,
-    ]);
+        $enrollment?->update([
+            'progress' => $progress,
+            'status'   => $progress >= 100 ? 'completed' : 'active',
+        ]);
 
-    if ($progress >= 100) {
-        return redirect()->route('my-courses')
-            ->with('success', '🎉 Congratulations! You completed the course!');
+        $currentIndex = $allLessons->search(fn ($item) => $item->id === $lesson->id);
+        $nextLesson   = $currentIndex !== false ? ($allLessons[$currentIndex + 1] ?? null) : null;
+
+        if ($nextLesson) {
+            return redirect()
+                ->route('learn', [$course->id, $nextLesson->id])
+                ->with('success', 'تم إنهاء الدرس، ودي الحاجة اللي بعده.');
+        }
+
+        // Last lesson done: send the student to the final test when the course has one.
+        $quiz = Quiz::where('course_id', $course->id)->first();
+
+        if ($quiz) {
+            return redirect()
+                ->route('final-test.show', $course->id)
+                ->with('success', 'خلصت كل الدروس. جاي الاختبار النهائي والشهادة.');
+        }
+
+        return redirect()
+            ->route('my-courses')
+            ->with('success', 'مبروك! خلصت الكورس.');
     }
-
-    // الدرس الجاي من كل الكورس مش بس نفس الـ section
-    $currentIndex = $allLessons->search(fn($l) => $l->id === $lesson->id);
-    $nextLesson = $allLessons[$currentIndex + 1] ?? null;
-
-    return redirect()->route('learn', [$course->id, $nextLesson ? $nextLesson->id : $lesson->id])
-        ->with('success', 'Lesson marked as complete!');
-}
 }
