@@ -73,15 +73,47 @@ For MySQL, set `DB_CONNECTION=mysql` with `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `
 3. On a pass, a certificate row is created with a unique reference and the enrolment is marked completed.
 4. `GET /certificates/{id}/download` renders the PDF through mPDF; `GET /verify/{reference}` is the public check.
 
+## REST API (week 5)
+
+The same application also exposes a token-authenticated JSON API built with
+Laravel Sanctum, so a mobile app or a separate front end can use the platform
+without the Blade views.
+
+```bash
+# 1. get a token
+curl -X POST http://127.0.0.1:8000/api/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"yasmin@elearning.test","password":"password"}'
+
+# 2. use it
+curl http://127.0.0.1:8000/api/courses -H 'Authorization: Bearer 1|...'
+curl http://127.0.0.1:8000/api/student/courses -H 'Authorization: Bearer 1|...'
+```
+
+What it covers: register / login / logout, profile and password updates, the
+public catalogue (search, category, level and price filters), instructor course,
+section, lesson, quiz and question management, enrolment, lesson completion and
+progress, the final test (start, submit, per-question results), certificates
+including the PDF download and the public verification endpoint, student
+reviews, and the admin user and category endpoints.
+
+Every response uses one envelope: `{ success, data, message }` for success and
+`{ success, message, errors }` for failures, with a `pagination` object on list
+endpoints. The full endpoint reference with request bodies and a worked example
+is in [docs/api.md](docs/api.md).
+
 ## Project structure
 
 ```
-app/Http/Controllers   Course, section, lesson, enrolment, quiz and certificate controllers
+app/Http/Controllers   Web controllers (courses, sections, lessons, enrolment, quizzes, certificates)
+app/Http/Controllers/Api   REST API controllers (auth, catalogue, instructor, student, admin)
 app/Models             Course, Section, Lesson, Quiz, Question, Answer, QuizAttempt, Certificate
 database/migrations    Schema, including quiz pass mark / attempts and certificate references
 database/seeders       DemoContentSeeder: Arabic demo courses, quizzes, progress and a certificate
 resources/views        Blade templates (courses, certificates, admin, instructor, student)
 routes/web.php         Web routes with role middleware
+routes/api.php         Token-protected API routes (Sanctum)
+docs/api.md            API reference: endpoints, bodies, envelopes, curl examples
 ```
 
 ## Tests
@@ -89,3 +121,7 @@ routes/web.php         Web routes with role middleware
 ```bash
 php artisan test
 ```
+
+14 tests: the web flows (catalog, final test, certificate, verification) plus the
+API end to end, from registration and login through enrolment, the final test
+issuing a certificate, the PDF download and the role guards.
