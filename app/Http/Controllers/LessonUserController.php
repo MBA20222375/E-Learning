@@ -55,6 +55,12 @@ class LessonUserController extends Controller
     {
         $userId = Auth::id();
 
+        $enrolled = Enrollment::where('course_id', $lesson->section->course_id)
+            ->where('student_id', $userId)
+            ->exists();
+
+        abort_unless($enrolled, 403);
+
         LessonUser::updateOrCreate(
             ['user_id' => $userId, 'lesson_id' => $lesson->id],
             ['is_completed' => true]
